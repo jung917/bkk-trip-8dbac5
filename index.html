@@ -1118,7 +1118,9 @@ if (DATA.vmap) {
 const lyrPins = L.layerGroup().addTo(map), lyrRoute = L.layerGroup().addTo(map), lyrPreview = L.layerGroup().addTo(map);
 const pinOf = {};
 function pinIcon(p, cls) { const c = CAT[p.cat]; const s = cls.includes('plan') ? 30 : 26; return L.divIcon({ className: '', html: `<div class="pin ${cls}" style="width:${s}px;height:${s}px;background:${c.c}">${c.i}${p.fr ? '<span class="fr">★</span>' : ''}</div>`, iconSize: [s, s], iconAnchor: [s / 2, s / 2] }); }
-L.marker([HOTEL.lat, HOTEL.lng], { icon: L.divIcon({ className: '', html: '<div class="hpin" style="width:32px;height:32px">🏨</div>', iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 2000 }).addTo(map).bindTooltip('🏨 아키라 방콕 11 (숙소)', { permanent: true, direction: 'right', offset: [14, 0], className: 'lbl hotel' });
+// 숙소는 다른 핀·이름표에 가리지 않게 가장 위 층, 번호 붙은 일정 이름표는 그 아래 층
+map.createPane('hotelPane').style.zIndex = 720; map.createPane('stopLbl').style.zIndex = 680;
+L.marker([HOTEL.lat, HOTEL.lng], { pane: 'hotelPane', icon: L.divIcon({ className: '', html: '<div class="hpin" style="width:32px;height:32px">🏨</div>', iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 2000 }).addTo(map).bindTooltip('🏨 아키라 방콕 11 (숙소)', { permanent: true, direction: 'right', offset: [14, 0], className: 'lbl hotel', pane: 'hotelPane' });
 // 이름표: 그날 번호가 붙은 곳은 늘 이름을 보이고, 많이 확대하면(FULLZ 이상) 모든 장소 이름과 전체 이름을 보임
 const FULLZ = 16;
 const lblText = n => { if (map.getZoom() >= FULLZ) return n; const t = n.replace(/\(.*?\)/g, '').trim() || n; return t.length > 12 ? t.slice(0, 11) + '…' : t; };
@@ -1181,7 +1183,7 @@ function renderRoute() {
       if (r.loc && r.loc.lat != null) {
         const col = ui.allDays ? pal[di % pal.length] : '#0f4f4a';
         L.marker([r.loc.lat, r.loc.lng], { icon: L.divIcon({ className: '', html: `<div class="npin" style="width:22px;height:22px;background:${col}">${ui.allDays ? DAYINFO[d].label.slice(-2, -1) : i + 1}</div>`, iconSize: [22, 22], iconAnchor: [11, 26] }), zIndexOffset: 1000 }).addTo(lyrRoute)
-          .bindTooltip(nearHotel(r.loc) ? `${DAYINFO[d].label} ${hhmm(r.start)} ${r.loc.name}` : lblText(r.loc.name), nearHotel(r.loc) ? {} : { permanent: true, direction: 'right', offset: [12, -15], className: 'lbl' });
+          .bindTooltip(nearHotel(r.loc) ? `${DAYINFO[d].label} ${hhmm(r.start)} ${r.loc.name}` : lblText(r.loc.name), nearHotel(r.loc) ? {} : { permanent: true, direction: 'right', offset: [12, -15], className: 'lbl', pane: 'stopLbl' });
       }
     });
     if (c.back) drawLeg(lyrRoute, c.back.from, HOTEL, c.back);
