@@ -754,6 +754,10 @@ header button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25
 .card .tag.f{background:#fff6d6;color:#9a6a00}
 .frbar{font-size:12px;margin-top:4px;color:#9a6a00}
 .npin{background:var(--brand);color:#fff;font-weight:800;font-size:12px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.leaflet-tooltip.lbl{background:rgba(255,255,255,.94);border:1px solid rgba(15,79,74,.35);border-radius:4px;padding:0 5px;font-size:11.5px;font-weight:700;color:#0f4f4a;box-shadow:0 1px 2px rgba(0,0,0,.15);white-space:nowrap}
+.leaflet-tooltip.lbl::before{display:none}
+.leaflet-tooltip.lbl.hotel{background:#222;color:#fff;border-color:#222;font-size:12.5px}
+.leaflet-tooltip.lbl.minor{font-weight:500;color:#333;font-size:11px;background:rgba(255,255,255,.85)}
 .hpin{font-size:18px;background:#222;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center}
 .leaflet-popup-content{margin:10px 12px;font-size:13px;line-height:1.45;min-width:320px}
 .pp h3{margin:0 0 2px;font-size:15px}
@@ -1114,7 +1118,11 @@ if (DATA.vmap) {
 const lyrPins = L.layerGroup().addTo(map), lyrRoute = L.layerGroup().addTo(map), lyrPreview = L.layerGroup().addTo(map);
 const pinOf = {};
 function pinIcon(p, cls) { const c = CAT[p.cat]; const s = cls.includes('plan') ? 30 : 26; return L.divIcon({ className: '', html: `<div class="pin ${cls}" style="width:${s}px;height:${s}px;background:${c.c}">${c.i}${p.fr ? '<span class="fr">★</span>' : ''}</div>`, iconSize: [s, s], iconAnchor: [s / 2, s / 2] }); }
-L.marker([HOTEL.lat, HOTEL.lng], { icon: L.divIcon({ className: '', html: '<div class="hpin" style="width:32px;height:32px">🏨</div>', iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 900 }).addTo(map).bindTooltip('아키라 방콕 11 (숙소)');
+L.marker([HOTEL.lat, HOTEL.lng], { icon: L.divIcon({ className: '', html: '<div class="hpin" style="width:32px;height:32px">🏨</div>', iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 2000 }).addTo(map).bindTooltip('🏨 아키라 방콕 11 (숙소)', { permanent: true, direction: 'right', offset: [14, 0], className: 'lbl hotel' });
+// 이름표: 그날 번호가 붙은 곳은 늘 이름을 보이고, 많이 확대하면(FULLZ 이상) 모든 장소 이름과 전체 이름을 보임
+const FULLZ = 16;
+const lblText = n => { if (map.getZoom() >= FULLZ) return n; const t = n.replace(/\(.*?\)/g, '').trim() || n; return t.length > 12 ? t.slice(0, 11) + '…' : t; };
+const nearHotel = q => Math.abs(q.lat - HOTEL.lat) < 0.0003 && Math.abs(q.lng - HOTEL.lng) < 0.0003;
 function renderPins() {
   lyrPins.clearLayers();
   const inDay = new Map(); compute(S.sel).rows.forEach((r, i) => { if (r.it.pid) inDay.set(r.it.pid, i + 1); });
@@ -1126,7 +1134,8 @@ function renderPins() {
     if (inDay.size && !inDay.has(p.id)) cls += ' dim';
     if (ui.selPlace === p.id) cls += ' selp';
     const m = L.marker([p.lat, p.lng], { icon: pinIcon(p, cls), zIndexOffset: inDay.has(p.id) ? 500 : 0 }).addTo(lyrPins);
-    m.bindTooltip(`${p.no ? p.no + '. ' : ''}${p.name}`, { direction: 'top', offset: [0, -12] });
+    if (!inDay.has(p.id) && map.getZoom() >= FULLZ) m.bindTooltip(p.name, { permanent: true, direction: 'right', offset: [12, 0], className: 'lbl minor' });
+    else m.bindTooltip(`${p.no ? p.no + '. ' : ''}${p.name}`, { direction: 'top', offset: [0, -12] });
     m.on('click', () => selectPlace(p.id, false));
     pinOf[p.id] = m;
   }
@@ -1160,6 +1169,7 @@ function drawLeg(layer, a, b, lg, opts = {}) {
   if (!c) fetchRoute(lg.mode, a, b).then(r => { if (r) { line.setLatLngs(r.g); line.setStyle({ dashArray: dash }); scheduleRender(); } });
 }
 let rt = null; function scheduleRender() { clearTimeout(rt); rt = setTimeout(() => { renderPlan(); }, 400); }
+map.on('zoomend', () => { renderPins(); renderRoute(); });
 function renderRoute() {
   lyrRoute.clearLayers();
   const dates = ui.allDays ? Object.keys(S.days) : [S.sel];
@@ -1171,7 +1181,7 @@ function renderRoute() {
       if (r.loc && r.loc.lat != null) {
         const col = ui.allDays ? pal[di % pal.length] : '#0f4f4a';
         L.marker([r.loc.lat, r.loc.lng], { icon: L.divIcon({ className: '', html: `<div class="npin" style="width:22px;height:22px;background:${col}">${ui.allDays ? DAYINFO[d].label.slice(-2, -1) : i + 1}</div>`, iconSize: [22, 22], iconAnchor: [11, 26] }), zIndexOffset: 1000 }).addTo(lyrRoute)
-          .bindTooltip(`${DAYINFO[d].label} ${hhmm(r.start)} ${r.loc.name}`);
+          .bindTooltip(nearHotel(r.loc) ? `${DAYINFO[d].label} ${hhmm(r.start)} ${r.loc.name}` : lblText(r.loc.name), nearHotel(r.loc) ? {} : { permanent: true, direction: 'right', offset: [12, -15], className: 'lbl' });
       }
     });
     if (c.back) drawLeg(lyrRoute, c.back.from, HOTEL, c.back);
